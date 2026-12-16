@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>室间质评功能调整设计稿 - 质控管理 V1.3.60</title>
+  <style>
+    /* ================= 1. 唯一权威 Design Tokens (CNAS UI 规范 V2.1) ================= */
+    :root {
+      /* 品牌双蓝分工（严禁第三方杂蓝） */
+      --color-primary: #008FD5;          /* 业务操作主蓝：主按钮、链接、聚焦框、竖条、大弹窗关闭块 */
+      --color-primary-hover: #19A8ED;    /* 主色悬停 */
+      --color-primary-active: #0B7FB7;   /* 主色按下 */
+      --color-primary-selected: #7EC5E7; /* 列表行/质控行选中高亮天蓝 */
+      --color-primary-subtle-1: #C8E2F7; /* 患者通栏/多选高亮底色 */
+      --color-primary-subtle-2: #ECF5FF; /* 浅蓝分组条/轻悬停底色 */
+      --color-nav-active: #409EFF;       /* 导航激活专用蓝：一二级侧栏激活块、分页激活页码 */
+
+      /* 语义辅助色 */
+      --color-success: #00B42A; --color-success-bg: #E8FFEA; --color-success-border: #B7EB8F;
+      --color-warning: #E6A23C; --color-warning-bg: #FFFCE8; --color-warning-border: #FCE996;
+      --color-danger:  #F34B4B; --color-danger-bg:  #FFECE8; --color-danger-border:  #FBACA3;
+      --color-qc-hover: #FEF2C0; /* 质控特殊表格行柔和黄悬停 */
+
+      /* 中性线条 / 填充 / 文本（严禁 #000000） */
+      --line-heavy: #86909C;
+      --line-dark: #C9CDD4;      /* 次要线框按钮边框 */
+      --line-default: #DCDFE6;   /* 输入框/Tag/卡片默认边框 */
+      --line-table: #E5E6EB;     /* 表格网格线/面板分割线 */
+
+      --fill-sidebar-1: #304156; /* 一级主侧栏深底 */
+      --fill-sidebar-2: #F9FAFC; /* 二级业务侧栏浅灰底 */
+      --fill-head-std: #F4F4F4;  /* 标准表头纯浅灰底 */
+      --fill-head-light: #F2F4F8;/* 禁用填充/普通行悬浮/默认Tag底 */
+      --fill-page: #F2F4F7;      /* 系统工作台浅灰底色 */
+      --fill-modal-head: #F6F7FB;/* 弹窗顶栏浅灰底 */
+      --fill-section-bar: #EBF5FF;/* 长表单可折叠分组浅蓝通栏 */
+
+      --text-title: #1D2129;     /* 页面大标题、重点强调 */
+      --text-primary: #303133;   /* 正文、表头、表单标签、输入内容 */
+      --text-regular: #606266;   /* 次要正文、默认菜单文字 */
+      --text-secondary: #909399; /* 辅助说明、统计计数、空态提示 */
+      --text-disabled: #C0C4CC;  /* Placeholder 占位符、禁用文本 */
+      --text-inverse: #FFFFFF;   /* 深底/主蓝按钮纯白字 */
+
+      /* 字体与圆角标尺 */
+      --font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+      --radius-sm: 3px;          /* 表格操作按钮、小标签 */
+      --radius-md: 4px;          /* 按钮、输入框、卡片、菜单激活块、弹窗 */
+
+      /* 固定壳层与控件高度标尺 */
+      --h-navbar: 40px;
+      --h-tagsview: 35px;
+      --w-sidebar-1: 50px;
+      --w-sidebar-2: 180px;
+      --h-control: 28px;         /* 输入框、下拉框、标准按钮统一 28px */
+      --h-table-btn: 24px;       /* 表格操作列线框按钮 24px */
+      --h-th: 36px;              /* 表头行高 */
+      --h-td: 35px;              /* 数据行高 */
+    }
+
+    /* ================= 2. 全局 Reset 与系统壳层拓扑（100% 复用 V2.1 底座） ================= */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--font-family); font-size: 14px; color: var(--text-primary);
+      background: var(--fill-page); -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: 14px; outline: none; }
+
+    .app-shell        { display: flex; width: 100vw; height: 100vh; overflow: hidden; }
+    .sidebar-primary  { width: var(--w-sidebar-1); flex-shrink: 0; background: var(--fill-sidebar-1); display: flex; flex-direction: column; user-select: none; }
+    .sidebar-logo     { width: 50px; height: var(--h-navbar); background: #263445; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .sidebar-logo-box { width: 26px; height: 26px; border-radius: var(--radius-md); background: var(--color-nav-active); color: var(--text-inverse); font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    .sidebar-1-item   { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.88); font-size: 14px; cursor: pointer; }
+    .sidebar-1-item:hover { background: #3A4D65; color: var(--text-inverse); }
+    .sidebar-1-item.active { background: var(--color-nav-active); color: var(--text-inverse); font-weight: 500; }
+
+    .app-right        { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .app-navbar       { height: var(--h-navbar); flex-shrink: 0; background: #FFF; border-bottom: 1px solid var(--line-table); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+    .nav-brand        { display: flex; align-items: center; gap: 10px; }
+    .app-navbar-title { font-size: 18px; font-weight: 600; color: var(--text-title); }
+    .app-navbar-ver   { font-size: 12px; color: var(--text-secondary); }
+    .nav-tools        { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-regular); }
+    .nav-tool-item    { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-regular); }
+    .nav-tool-item:hover { color: var(--color-primary); }
+    .user-switcher    { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--line-default); border-radius: var(--radius-md); background: var(--fill-sidebar-2); }
+    .user-switcher span { font-size: 12px; color: var(--text-secondary); }
+    .user-switcher select { border: none; background: transparent; font-size: 12px; color: var(--text-primary); font-weight: 500; cursor: pointer; }
+
+    .app-body         { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+    .sidebar-secondary{ width: var(--w-sidebar-2); flex-shrink: 0; background: var(--fill-sidebar-2); border-right: 1px solid var(--line-table); overflow-y: auto; padding: 6px 0; user-select: none; }
+    .sidebar-secondary.collapsed { width: 0; border-right: none; overflow: hidden; padding: 0; }
+    .sidebar-2-group  { height: 40px; line-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+    .sidebar-2-group:hover { background: var(--fill-head-light); }
+    .sidebar-2-left   { display: inline-flex; align-items: center; gap: 8px; }
+    .sidebar-2-item   { height: 40px; line-height: 40px; margin: 2px 6px; padding: 0 12px 0 28px; font-size: 14px; color: var(--text-regular); border-radius: var(--radius-md); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-2-item:hover  { background: var(--fill-head-light); color: var(--text-primary); }
+    .sidebar-2-item.active { background: var(--color-nav-active); color: var(--text-inverse); font-weight: 500; }
+
+    .app-workspace    { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .tags-view-bar    { height: var(--h-tagsview); flex-shrink: 0; background: #FFF; border-bottom: 1px solid var(--line-table); display: flex; align-items: flex-end; gap: 4px; padding: 0 8px; }
+    .tags-collapse-btn{ width: 28px; height: 30px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-regular); flex-shrink: 0; border: none; background: transparent; }
+    .tags-collapse-btn:hover { color: var(--color-primary); }
+    .tags-view-item   { height: 30px; line-height: 28px; padding: 0 12px; font-size: 12px; color: var(--text-regular); background: #FFF; border: 1px solid var(--line-default); border-bottom: none; border-radius: 4px 4px 0 0; cursor: pointer; }
+    .tags-view-item.active { background: var(--fill-modal-head); color: var(--text-primary); font-weight: 500; }
+
+    .app-main         { flex: 1; min-height: 0; min-width: 0; padding: 8px; overflow: hidden; display: flex; flex-direction: column; background: var(--fill-page); }
+    /* L1 · 单栏全高工作区 */
+    .layout-l1        { display: none; flex: 1; min-height: 0; min-width: 0; background: #FFF; border: 1px solid var(--line-table); border-radius: var(--radius-md); flex-direction: column; overflow: hidden; }
+    .layout-l1.active { display: flex; }
+
+    /* ================= 3. 标准化单行工具栏（左：┃ 页面标题 + 操作按钮，右：查询区靠右） ================= */
+    .toolbar-main {
+      min-height: 44px; padding: 8px 12px; border-bottom: 1px solid var(--line-table);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px 12px; flex-shrink: 0; background: #FFF;
+    }
+    .toolbar-left  { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .toolbar-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .page-title-bar {
+      font-size: 16px; font-weight: 600; color: var(--text-title);
+      display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; white-space: nowrap;
+    }
+    .page-title-bar::before {
+      content: ""; width: 3px; height: 15px; background: var(--color-primary); border-radius: 1px;
+    }
+    .stats-bar {
+      min-height: 32px; padding: 4px 12px 6px; border-bottom: 1px solid var(--line-table);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 18px; flex-shrink: 0; background: #FFF;
+    }
+    .filter-field { display: inline-flex; align-items: center; gap: 6px; }
+    .filter-label { font-size: 14px; font-weight: 400; color: var(--text-primary); white-space: nowrap; }
+
+    .stat-chip    { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--text-primary); }
+    .stat-chip b  { font-size: 14px; font-weight: 600; }
+    .stat-primary { color: var(--color-primary); }
+    .stat-success { color: var(--color-success); }
+    .stat-danger  { color: var(--color-danger); }
+    .stat-muted   { color: var(--text-secondary); }
+
+    /* ================= 4. 按钮 2 档极简体系（统一主操作居左，28px / 24px） ================= */
+    .btn {
+      height: var(--h-control); padding: 0 12px; font-size: 14px; font-weight: 500;
+      border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center;
+      justify-content: center; gap: 4px; white-space: nowrap; border: 1px solid transparent; transition: all .15s;
+    }
+    .btn-primary { background: var(--color-primary); color: var(--text-inverse); border-color: var(--color-primary); }
+    .btn-primary:hover { background: var(--color-primary-hover); border-color: var(--color-primary-hover); }
+    .btn-default { background: #FFF; color: var(--text-primary); border-color: var(--line-dark); }
+    .btn-default:hover { border-color: var(--color-primary); color: var(--color-primary); }
+    .btn-danger  { background: #FFF; color: var(--color-danger); border-color: var(--color-danger); }
+    .btn-danger:hover { background: var(--color-danger-bg); }
+    .btn:disabled { background: #F5F7FA; border-color: #E4E7ED; color: var(--text-disabled); cursor: not-allowed; }
+    /* 第 2 档：表格行内操作列按钮（24px） */
+    .btn-table {
+      height: var(--h-table-btn); padding: 0 8px; font-size: 12px; font-weight: 400;
+      border-radius: var(--radius-sm); background: #FFF; color: var(--color-primary);
+      border: 1px solid var(--color-primary); cursor: pointer;
+    }
+    .btn-table:hover { background: var(--color-primary-subtle-2); }
+    .btn-table.danger { color: var(--color-danger); border-color: var(--color-danger); }
+    .btn-table.danger:hover { background: var(--color-danger-bg); }
+
+    /* 输入控件（统一 28px / 14px / 圆角 4px） */
+    .f-input, .f-select {
+      height: var(--h-control); border: 1px solid var(--line-default); border-radius: var(--radius-md);
+      padding: 0 8px; font-size: 14px; color: var(--text-primary); background: #FFF;
+    }
+    .f-input:hover, .f-select:hover, .f-textarea:hover { border-color: var(--line-heavy); }
+    .f-input:focus, .f-select:focus, .f-textarea:focus { border-color: var(--color-primary); }
+    .f-input::placeholder, .f-textarea::placeholder { color: var(--text-disabled); }
+    .f-input[readonly] { background: var(--fill-head-light); color: var(--text-primary); border-color: var(--line-default); cursor: default; }
+    .f-input[readonly]:hover, .f-input[readonly]:focus { border-color: var(--line-default); }
+    .f-input:disabled, .f-select:disabled, .f-textarea:disabled { background: var(--fill-head-light); color: var(--text-regular); cursor: not-allowed; }
+    .f-textarea {
+      width: 100%; border: 1px solid var(--line-default); border-radius: var(--radius-md);
+      padding: 6px 10px; font-size: 14px; color: var(--text-primary); line-height: 1.5; resize: vertical;
+    }
+    .date-range-wrap {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .date-range-wrap input[type="date"] {
+      height: var(--h-control); width: 124px; padding: 0 8px;
+      border: 1px solid var(--line-default); border-radius: var(--radius-md);
+      font-size: 12px; color: var(--text-primary); background: #FFF;
+    }
+    .date-range-wrap input[type="date"]:hover { border-color: var(--line-heavy); }
+    .date-range-wrap input[type="date"]:focus { border-color: var(--color-primary); }
+    .date-range-sep { font-size: 14px; color: var(--text-primary); font-weight: 500; }
+
+    /* ================= 5. 双套紧凑数据表格（规范 4.4 质控表 .std-table.qc-table） ================= */
+    .table-wrap { flex: 1; min-height: 0; width: 100%; overflow: auto; background: #FFF; }
+    .std-table  { width: max-content; min-width: 100%; border-collapse: collapse; table-layout: auto; }
+    .std-table th {
+      height: var(--h-th); padding: 0 10px; background: var(--fill-head-std); color: var(--text-primary);
+      font-size: 14px; font-weight: 500; border-bottom: 1px solid var(--line-table); border-right: 1px solid var(--line-table);
+      white-space: nowrap; text-align: left; position: sticky; top: 0; z-index: 3;
+    }
+    .std-table td {
+      height: var(--h-td); padding: 0 10px; color: var(--text-primary); font-size: 14px; font-weight: 400;
+      border-bottom: 1px solid var(--line-table); border-right: 1px solid var(--line-table); white-space: nowrap; text-align: left;
+    }
+    .std-table th.col-c, .std-table td.col-c { text-align: center; }
+    .std-table tbody tr.data-row:nth-of-type(even) { background: #FAFAFA; }
+    .std-table.qc-table tbody tr.data-row:hover    { background: var(--color-qc-hover); }       /* #FEF2C0 柔和黄 */
+    .std-table.qc-table tbody tr.data-row.selected { background: var(--color-primary-selected); } /* #7EC5E7 高亮天蓝 */
+
+    .sticky-right { position: sticky; right: 0; z-index: 2; background: inherit; box-shadow: -3px 0 6px rgba(0,0,0,0.04); }
+    .std-table th.sticky-right { z-index: 4; background: var(--fill-head-std); }
+    .std-table tbody tr.data-row:not(.selected):not(:hover) td.sticky-right { background: #FFF; }
+    .std-table tbody tr.data-row:nth-of-type(even):not(.selected):not(:hover) td.sticky-right { background: #FAFAFA; }
+
+    .link-text { color: var(--color-primary); text-decoration: none; cursor: pointer; font-weight: 400; }
+    .link-text:hover { text-decoration: underline; }
+    .cell-clip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+
+    /* 规范 4.5 常规克制状态标签（素雅灰底 #F2F4F8 + 语义文字色） */
+    .std-tag {
+      display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 8px;
+      border-radius: var(--radius-md); font-size: 12px; font-weight: 400; line-height: 18px;
+      background: var(--fill-head-light); border: 1px solid var(--line-default); color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .std-tag.is-success { color: var(--color-success); }
+    .std-tag.is-warning { color: var(--color-warning); }
+    .std-tag.is-danger  { color: var(--color-danger); }
+    .std-tag.is-primary { color: var(--color-primary); }
+    .std-tag.is-click   { cursor: pointer; }
+    .std-tag.is-click:hover { border-color: var(--color-primary); background: var(--color-primary-subtle-2); }
+
+    /* ================= 6. 人员系统「考核人数」1:1 复刻样式（实测 PATHNetHRMS 参数） ================= */
+    .tab-khrs-div {
+      display: inline-flex; justify-content: center; align-items: center; cursor: pointer;
+    }
+    .tab-khrs-div1 {
+      height: 20px; line-height: 18px;
+      border-bottom: 3px solid var(--color-nav-active);
+      cursor: pointer;
+    }
+    .tab-khrs-span {
+      color: var(--color-nav-active); font-size: 14px; font-weight: 800; padding: 0 2px;
+    }
+    .tab-khrs-div:hover .tab-khrs-span { color: var(--color-primary-hover); }
+
+    /* 展开行：1:1 复刻人员系统培训考核预览考试记录的无竖线白底嵌套子表 */
+    #viewPlan tr.plan-expand-row,
+    #viewPlan tr.plan-expand-row:hover { background: #FFF !important; }
+    #viewPlan tr.plan-expand-row > td {
+      padding: 8px 16px 12px 46px; background: #FFF; border-right: none;
+      border-bottom: 1px solid var(--line-table); height: auto; white-space: normal;
+    }
+    #viewPlan .exam-sub-wrap {
+      position: sticky; left: 46px; width: 1060px; max-width: calc(100vw - 310px);
+      background: #FFF; border: 1px solid #EBEEF5; border-radius: var(--radius-sm);
+    }
+    #viewPlan .exam-sub-table {
+      width: 100%; border-collapse: collapse; background: #FFF;
+    }
+    #viewPlan .exam-sub-table th {
+      position: static; height: 34px; padding: 0 14px; background: #FAFAFA;
+      color: var(--text-regular); font-size: 14px; font-weight: 500; text-align: left;
+      border: none; border-bottom: 1px solid #EBEEF5;
+    }
+    #viewPlan .exam-sub-table td {
+      height: 34px; padding: 0 14px; background: #FFF;
+      color: var(--text-primary); font-size: 14px; font-weight: 400; text-align: left;
+      border: none; border-bottom: 1px solid #F0F2F5;
+    }
+    #viewPlan .exam-sub-table tbody tr:last-child td { border-bottom: none; }
+    #viewPlan .exam-sub-table tbody tr:hover td { background: var(--fill-head-light); }
+    #viewPlan .sub-code-link {
+      color: var(--color-nav-active); text-decoration: underline; cursor: pointer; font-weight: 400;
+    }
+
+    /* 项目行展开：原有流程进度条 */
+    #viewProject tr.proj-expand-row,
+    #viewProject tr.proj-expand-row:hover { background: #FFF !important; }
+    #viewProject tr.proj-expand-row > td {
+      padding: 12px 20px 14px; background: #FFF; border-right: none; height: auto;
+    }
+    .flow-title { font-size: 12px; color: var(--text-regular); margin-bottom: 10px; }
+    .flow-steps { display: flex; align-items: flex-start; width: 100%; }
+    .flow-node { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; min-width: 96px; }
+    .flow-node-top { display: flex; align-items: center; width: 100%; justify-content: center; height: 22px; }
+    .flow-line-left, .flow-line-right { flex: 1; height: 0; border-top: 2px dashed #C0C4CC; }
+    .flow-node:first-child .flow-line-left, .flow-node:last-child .flow-line-right { visibility: hidden; }
+    .flow-line-done { border-top-color: var(--color-success); }
+    .flow-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #C0C4CC; background: #FFF; display: flex; align-items: center; justify-content: center; flex: 0 0 20px; margin: 0 4px; }
+    .flow-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #C0C4CC; }
+    .flow-node.is-done .flow-dot { border-color: var(--color-success); }
+    .flow-node.is-done .flow-dot::after { content: "✓"; width: 14px; height: 14px; border-radius: 50%; background: var(--color-success); color: #FFF; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+    .flow-node.is-current .flow-dot { border-color: var(--color-primary); }
+    .flow-label { margin-top: 6px; font-size: 12px; color: var(--text-secondary); text-align: center; }
+    .flow-node.is-done .flow-label { color: var(--color-success); }
+    .flow-node.is-current .flow-label { color: var(--color-primary); font-weight: 500; }
+
+    /* 底部居中分页栏（规范 4.4） */
+    .pager-bar {
+      height: 34px; flex-shrink: 0; border-top: 1px solid var(--line-table); background: #FFF;
+      display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--text-regular);
+    }
+    .pager-num {
+      width: 24px; height: 24px; background: var(--color-nav-active); color: var(--text-inverse);
+      border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; font-weight: 500;
+    }
+
+    /* ================= 7. 弹层标准底座（规范 5.7，100% 复用） ================= */
+    .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-mask.show { display: flex; }
+    .modal-mask.z-level-2 { z-index: 1010; }
+    .modal-box  { background: #FFF; border-radius: var(--radius-md); box-shadow: 0 4px 16px rgba(0,0,0,.2); display: flex; flex-direction: column; overflow: hidden; max-width: 96vw; max-height: 92vh; }
+    .modal-m    { width: 600px; max-height: 72vh; }
+    .modal-l    { width: 860px; max-height: 80vh; }
+
+    .modal-header {
+      height: 40px; flex-shrink: 0; background: var(--fill-modal-head); border-bottom: 1px solid var(--line-table);
+      display: flex; align-items: center; justify-content: center; padding: 0 60px; position: relative;
+    }
+    .modal-title { font-size: 18px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .modal-close-lite {
+      position: absolute; top: 4px; right: 8px; width: 32px; height: 32px; background: transparent;
+      color: var(--text-secondary); border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .modal-close-lite:hover { color: var(--text-primary); }
+
+    .modal-body   { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px; }
+    .form-grid    { display: grid; gap: 12px 16px; }
+    .form-grid-2  { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-item    { display: flex; align-items: flex-start; min-width: 0; }
+    .form-item.span-all { grid-column: 1 / -1; }
+    .form-label   { width: 100px; flex-shrink: 0; text-align: right; padding-right: 8px; line-height: 28px; font-size: 14px; color: var(--text-primary); }
+    .form-control { flex: 1; min-width: 0; }
+    .form-control > input, .form-control > select, .form-control > textarea { width: 100%; }
+    .req-star     { color: var(--color-danger); margin-right: 3px; }
+    .radio-group  { display: inline-flex; align-items: center; gap: 16px; min-height: var(--h-control); }
+    .radio-opt    { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; color: var(--text-primary); }
+    .radio-opt input[type="radio"] { accent-color: var(--color-primary); width: 14px; height: 14px; cursor: pointer; }
+
+    .modal-footer       { height: 48px; flex-shrink: 0; background: #FFF; border-top: 1px solid var(--line-default); padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+    .modal-footer-left  { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+    .modal-footer-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+    /* 规范 4.6 模块小标题左竖条 */
+    .sec-bar-title {
+      font-size: 14px; font-weight: 500; color: var(--text-title);
+      display: flex; align-items: center; gap: 6px; margin-bottom: 8px;
+    }
+    .sec-bar-title::before { content: ""; width: 3px; height: 14px; background: var(--color-primary); border-radius: 1px; }
+
+    /* 结果确认弹窗专属隔离样式 (#resultConfirmModal) */
+    #resultConfirmModal .modal-box { width: 700px; max-height: 82vh; }
+    #resultConfirmModal .form-label { width: 88px; }
+    #resultConfirmModal .rc-sec { margin-bottom: 14px; }
+    #resultConfirmModal .rc-sec:last-child { margin-bottom: 0; }
+    #resultConfirmModal .sign-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    #resultConfirmModal .sign-wrap { border: 1px solid var(--line-table); border-radius: var(--radius-sm); min-height: 180px; max-height: 220px; overflow: auto; background: #FFF; }
+    #resultConfirmModal .sign-wrap .std-table td { height: 38px; }
+    #resultConfirmModal .sign-date-input { height: 28px; width: 136px; border: 1px solid var(--line-default); border-radius: var(--radius-md); padding: 0 8px; font-size: 12px; color: var(--text-primary); background: #FFF; }
+    #resultConfirmModal .sign-date-input:focus { border-color: var(--color-primary); }
+    #resultConfirmModal tr.row-added td { background: var(--color-success-bg); }
+
+    /* 批量添加确认人二级弹窗专属隔离样式 (#batchAddUserModal，1:1 复刻系统标准左右穿梭框选人组件) */
+    #batchAddUserModal .modal-box { width: 680px; }
+    #batchAddUserModal .batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+    #batchAddUserModal .transfer-wrap { display: flex; align-items: stretch; gap: 12px; height: 300px; }
+    #batchAddUserModal .transfer-pane {
+      flex: 1; min-width: 0; border: 1px solid var(--line-table); border-radius: var(--radius-md);
+      display: flex; flex-direction: column; overflow: hidden; background: #FFF;
+    }
+    #batchAddUserModal .transfer-head {
+      height: 36px; padding: 0 12px; background: var(--fill-modal-head); border-bottom: 1px solid var(--line-table);
+      display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--text-primary);
+    }
+    #batchAddUserModal .transfer-head label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; }
+    #batchAddUserModal .transfer-cnt { font-size: 12px; color: var(--text-secondary); }
+    #batchAddUserModal .transfer-body { flex: 1; overflow-y: auto; padding: 4px 0; }
+    #batchAddUserModal .transfer-row {
+      height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+      font-size: 14px; color: var(--text-primary); cursor: pointer;
+    }
+    #batchAddUserModal .transfer-row:hover { background: var(--fill-head-light); }
+    #batchAddUserModal .transfer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #batchAddUserModal .transfer-meta { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+    #batchAddUserModal .transfer-ops {
+      display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0;
+    }
+    #batchAddUserModal .transfer-btn {
+      width: 34px; height: 28px; border-radius: var(--radius-md); border: 1px solid var(--color-primary-subtle-1);
+      background: var(--color-primary-subtle-2); color: var(--color-primary); font-size: 14px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    #batchAddUserModal .transfer-btn.is-active { background: var(--color-primary); border-color: var(--color-primary); color: #FFF; }
+    #batchAddUserModal .transfer-btn:disabled { opacity: .45; cursor: not-allowed; }
+    /* 字典常用词面板（1:1 复刻线上标准：浅灰顶条红字提示+左置搜索框，下方纵向纯文本双击选择） */
+    #resultConfirmModal .phrase-box { margin-top: 6px; border: 1px solid var(--line-table); border-radius: var(--radius-md); background: #FFF; overflow: hidden; }
+    #resultConfirmModal .phrase-head {
+      height: 40px; padding: 0 12px; background: var(--fill-modal-head); border-bottom: 1px solid var(--line-table);
+      display: flex; align-items: center; gap: 10px;
+    }
+    #resultConfirmModal .phrase-tip { font-size: 14px; color: var(--color-danger); white-space: nowrap; }
+    #resultConfirmModal .phrase-search-wrap {
+      position: relative; display: inline-flex; align-items: center; width: 210px; height: var(--h-control);
+      background: #FFF; border: 1px solid var(--line-default); border-radius: var(--radius-md); padding: 0 8px 0 28px;
+    }
+    #resultConfirmModal .phrase-search-wrap:focus-within { border-color: var(--color-primary); }
+    #resultConfirmModal .phrase-search-ico { position: absolute; left: 8px; color: var(--text-disabled); display: flex; pointer-events: none; }
+    #resultConfirmModal .phrase-search { width: 100%; height: 100%; border: none; font-size: 14px; color: var(--text-primary); background: transparent; }
+    #resultConfirmModal .phrase-search::placeholder { color: var(--text-disabled); }
+    #resultConfirmModal .phrase-list { padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; max-height: 132px; overflow-y: auto; background: #FFF; }
+    #resultConfirmModal .phrase-item {
+      font-size: 14px; color: var(--text-primary); line-height: 26px; padding: 2px 6px;
+      border-radius: var(--radius-sm); cursor: pointer; user-select: none;
+    }
+    #resultConfirmModal .phrase-item:hover { background: var(--color-primary-subtle-2); color: var(--color-primary); }
+
+    /* Toast */
+    .toast-box { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3500; pointer-events: none; }
+    .toast-item { padding: 8px 16px; border-radius: var(--radius-md); font-size: 14px; border: 1px solid; box-shadow: 0 3px 12px rgba(0,0,0,.1); background: #FFF; }
+    .toast-info { background: var(--color-primary-subtle-2); border-color: var(--color-primary-subtle-1); color: var(--color-primary); }
+    .toast-success { background: var(--color-success-bg); border-color: var(--color-success-border); color: var(--color-success); }
+    .toast-warn { background: var(--color-warning-bg); border-color: var(--color-warning-border); color: var(--color-warning); }
+  </style>
+</head>
+<body>
+
+<div class="toast-box" id="toastBox"></div>
+
+<div class="app-shell">
+  <!-- 50px 一级主侧栏 -->
+  <aside class="sidebar-primary">
+    <div class="sidebar-logo"><div class="sidebar-logo-box">✓</div></div>
+    <div class="sidebar-1-item">设置</div>
+    <div class="sidebar-1-item">审批</div>
+    <div class="sidebar-1-item">报告</div>
+    <div class="sidebar-1-item">文件</div>
+    <div class="sidebar-1-item">人员</div>
+    <div class="sidebar-1-item">设备</div>
+    <div class="sidebar-1-item">试剂</div>
+    <div class="sidebar-1-item">临床</div>
+    <div class="sidebar-1-item">分子</div>
+    <div class="sidebar-1-item">环境</div>
+    <div class="sidebar-1-item active">质控</div>
+    <div class="sidebar-1-item">设计</div>
+  </aside>
+
+  <div class="app-right">
+    <!-- 40px 顶部导航栏 -->
+    <header class="app-navbar">
+      <div class="nav-brand">
+        <span class="app-navbar-title">质控管理</span>
+        <span class="app-navbar-ver">V1.3.60</span>
+      </div>
+      <div class="nav-tools">
+        <span class="nav-tool-item" onclick="resetDemoData()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 3v2.8h-2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          重置演示
+        </span>
+        <span>本部</span>
+        <div class="user-switcher" title="切换当前登录账号，演示多人依次点击本人确认签名">
+          <span>当前账号</span>
+          <select id="currentUserSelect" onchange="onSwitchUser(this.value)">
+            <option value="李何02">李何02（质量主管）</option>
+            <option value="陈明">陈明（专业组长）</option>
+            <option value="赵敏">赵敏（主管技师）</option>
+            <option value="苏珊">苏珊（报告医生）</option>
+            <option value="陆远">陆远（科主任）</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- 180px 二级业务侧栏 -->
+      <nav class="sidebar-secondary" id="subSidebar">
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5 6h6M5 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            质量指标管理
+          </span>
+        </div>
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="2.5" width="4.5" height="4.5" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="2.5" width="4.5" height="4.5" stroke="currentColor" stroke-width="1.3"/><rect x="2.5" y="9" width="4.5" height="4.5" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="4.5" height="4.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            质控管理
+          </span>
+        </div>
+        <div class="sidebar-2-group">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="8.5" rx="1.2" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 13.5h5M8 11.5v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            室间质评
+          </span>
+          <span style="font-size:12px;color:#909399">▾</span>
+        </div>
+        <div class="sidebar-2-item active" id="menuPlan" onclick="switchView('plan')">室间质评计划</div>
+        <div class="sidebar-2-item" id="menuProject" onclick="switchView('project')">室间质评项目</div>
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2.5 7.5 8 3l5.5 4.5V13a.8.8 0 0 1-.8.8H3.3a.8.8 0 0 1-.8-.8V7.5Z" stroke="currentColor" stroke-width="1.3"/></svg>
+            室内比对
+          </span>
+        </div>
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.5" stroke="currentColor" stroke-width="1.3"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            维修验证
+          </span>
+        </div>
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8ZM5.5 4.5V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            校准验证
+          </span>
+        </div>
+        <div class="sidebar-2-group" onclick="toast('当前仅演示室间质评模块','info')">
+          <span class="sidebar-2-left">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.2 13 4.3v3.4c0 3-2.1 5.1-5 6.1-2.9-1-5-3.1-5-6.1V4.3L8 2.2Z" stroke="currentColor" stroke-width="1.3"/></svg>
+            风险管理
+          </span>
+        </div>
+      </nav>
+
+      <!-- 主工作区 -->
+      <div class="app-workspace">
+        <!-- 35px TagsView 页签栏 -->
+        <div class="tags-view-bar">
+          <button class="tags-collapse-btn" type="button" onclick="toggleSidebar()" title="折叠/展开菜单">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+          <div class="tags-view-item active" id="tabPlan" onclick="switchView('plan')">室间质评计划</div>
+          <div class="tags-view-item" id="tabProject" onclick="switchView('project')">室间质评项目</div>
+        </div>
+
+        <main class="app-main">
+          <!-- ==================== 视图一：室间质评计划 (L1 单栏全高工作区) ==================== -->
+          <section class="layout-l1 active" id="viewPlan">
+            <!-- 顶部工具栏：左 = 页面标题 + 操作按钮，右 = 查询筛选区 -->
+            <div class="toolbar-main">
+              <div class="toolbar-left">
+                <span class="page-title-bar">室间质评计划</span>
+                <button class="btn btn-primary" type="button" onclick="toast('新增计划沿用现有表单逻辑','info')">新增计划</button>
+                <button class="btn btn-default" type="button" onclick="auditSelectedPlan()">审核</button>
+                <button class="btn btn-default" type="button" onclick="openSuitabilityModal()">计划评价</button>
+                <button class="btn btn-default" type="button" onclick="exportPlansExcel()">导出EXCEL</button>
+              </div>
+              <div class="toolbar-right">
+                <div class="filter-field">
+                  <span class="filter-label">计划时间</span>
+                  <div class="date-range-wrap">
+                    <input type="date" id="fPlanStart" aria-label="开始日期" onchange="renderPlanTable()" />
+                    <span class="date-range-sep">-</span>
+                    <input type="date" id="fPlanEnd" aria-label="结束日期" onchange="renderPlanTable()" />
+                  </div>
+                </div>
+                <div class="filter-field">
+                  <span class="filter-label">计划名称</span>
+                  <input class="f-input" id="fPlanName" style="width:168px" placeholder="请输入内容" onkeydown="if(event.key==='Enter')renderPlanTable()" />
+                </div>
+                <button class="btn btn-primary" type="button" onclick="renderPlanTable()">查询</button>
+                <button class="btn btn-default" type="button" onclick="resetPlanFilters()">清空</button>
+              </div>
+            </div>
+
+            <!-- 主表格：.table-wrap + .std-table.qc-table -->
+            <div class="table-wrap">
+              <table class="std-table qc-table">
+                <thead>
+                  <tr>
+                    <th class="col-c" style="width:46px">序号</th>
+                    <th style="width:190px">室间质评计划名称</th>
+                    <th style="width:82px">质评类型</th>
+                    <th style="width:165px">主办方或对比方</th>
+                    <th class="col-c" style="width:102px">计划开始时间</th>
+                    <th class="col-c" style="width:102px">计划结束时间</th>
+                    <th class="col-c" style="width:68px">项目数</th>
+                    <th style="width:72px">创建人</th>
+                    <th class="col-c" style="width:86px">审核状态</th>
+                    <th style="width:68px">审核人</th>
+                    <th class="col-c" style="width:142px">审核时间</th>
+                    <th style="width:140px">审核说明</th>
+                    <th style="width:160px">计划评价</th>
+                    <th style="width:72px">评价人</th>
+                    <th class="col-c" style="width:104px">评价时间</th>
+                    <th class="col-c sticky-right" style="width:112px">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="planTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pager-bar">
+              <span>共 <b id="planTotal">0</b> 条</span>
+              <select class="f-select" style="height:24px;font-size:12px"><option>50条/页</option><option>20条/页</option></select>
+              <span>&lt;</span><span class="pager-num">1</span><span>&gt;</span>
+            </div>
+          </section>
+
+          <!-- ==================== 视图二：室间质评项目 (L1 单栏全高工作区) ==================== -->
+          <section class="layout-l1" id="viewProject">
+            <!-- 顶部工具栏：左 = 页面标题 + 操作按钮，右 = 查询筛选区 -->
+            <div class="toolbar-main">
+              <div class="toolbar-left">
+                <span class="page-title-bar">室间质控项目</span>
+                <button class="btn btn-primary" type="button" onclick="openResultConfirmFromSelection()">结果确认</button>
+                <button class="btn btn-default" type="button" onclick="exportProjectsExcel()">导出EXCEL</button>
+              </div>
+              <div class="toolbar-right">
+                <div class="filter-field">
+                  <span class="filter-label">质评计划名称</span>
+                  <input class="f-input" id="fProjPlan" style="width:128px" placeholder="请输入" onkeydown="if(event.key==='Enter')renderProjectTable()" />
+                </div>
+                <div class="filter-field">
+                  <span class="filter-label">项目名称</span>
+                  <input class="f-input" id="fProjName" style="width:128px" placeholder="请输入" onkeydown="if(event.key==='Enter')renderProjectTable()" />
+                </div>
+                <div class="filter-field">
+                  <span class="filter-label">质评类型</span>
+                  <select class="f-select" id="fProjType" style="width:98px" onchange="renderProjectTable()">
+                    <option value="">请选择</option>
+                    <option value="室间质评">室间质评</option>
+                    <option value="能力验证">能力验证</option>
+                    <option value="室间比对">室间比对</option>
+                  </select>
+                </div>
+                <div class="filter-field">
+                  <span class="filter-label">质评结果</span>
+                  <select class="f-select" id="fProjResult" style="width:98px" onchange="renderProjectTable()">
+                    <option value="">请选择</option>
+                    <option value="合格">合格</option>
+                    <option value="不合格">不合格</option>
+                    <option value="未出结果">未出结果</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary" type="button" onclick="renderProjectTable()">查询</button>
+              </div>
+            </div>
+
+            <!-- 汇总统计行（沿用原室间质控项目统计条位置） -->
+            <div class="stats-bar">
+              <span class="stat-chip">项目总数 <b class="stat-primary" id="stTotal">0</b></span>
+              <span class="stat-chip">合格 <b class="stat-success" id="stPass">0</b></span>
+              <span class="stat-chip">不合格 <b class="stat-danger" id="stFail">0</b></span>
+              <span class="stat-chip">未出结果 <b class="stat-muted" id="stPending">0</b></span>
+            </div>
+
+            <!-- 主表格 -->
+            <div class="table-wrap">
+              <table class="std-table qc-table">
+                <thead>
+                  <tr>
+                    <th class="col-c" style="width:38px"><input type="checkbox" id="chkAllProj" onclick="toggleAllProjCheck(this)" /></th>
+                    <th class="col-c" style="width:50px">序号</th>
+                    <th style="width:124px">质评编号</th>
+                    <th style="width:195px">项目名称</th>
+                    <th style="width:110px">项目分类</th>
+                    <th style="width:185px">关联质评计划名称</th>
+                    <th style="width:86px">质评类型</th>
+                    <th class="col-c" style="width:124px">当前状态</th>
+                    <th class="col-c" style="width:80px">质评结果</th>
+                    <th style="width:185px">结果评价</th>
+                    <th style="width:82px">项目负责人</th>
+                    <th style="width:170px">主办方/对比单位</th>
+                    <th class="col-c" style="width:116px">预计开始时间</th>
+                    <th class="col-c" style="width:104px">报名时间</th>
+                    <th class="col-c sticky-right" style="width:116px">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="projectTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pager-bar">
+              <span>共 <b id="projTotal">0</b> 条</span>
+              <select class="f-select" style="height:24px;font-size:12px"><option>50条/页</option><option>20条/页</option></select>
+              <span>&lt;</span><span class="pager-num">1</span><span>&gt;</span>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗 1：计划评价 (Modal-M，4 字段极简版，无附件) ==================== -->
+<div class="modal-mask" id="suitabilityModal">
+  <div class="modal-box modal-m">
+    <div class="modal-header">
+      <div class="modal-title">计划评价</div>
+      <button class="modal-close-lite" type="button" onclick="closeModal('suitabilityModal')" title="关闭(Esc)">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid form-grid-2">
+        <div class="form-item span-all">
+          <label class="form-label">计划名称</label>
+          <div class="form-control">
+            <input type="text" class="f-input" id="suitPlanName" readonly />
+          </div>
+        </div>
+        <div class="form-item span-all">
+          <label class="form-label"><span class="req-star">*</span>计划评价</label>
+          <div class="form-control">
+            <textarea class="f-textarea" id="suitContent" rows="4" placeholder="请输入计划评价内容与结论"></textarea>
+          </div>
+        </div>
+        <div class="form-item">
+          <label class="form-label">评价人</label>
+          <div class="form-control">
+            <select class="f-select" id="suitEvaluator">
+              <option value="李何02">李何02</option>
+              <option value="陈明">陈明</option>
+              <option value="赵敏">赵敏</option>
+              <option value="苏珊">苏珊</option>
+              <option value="陆远">陆远</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-item">
+          <label class="form-label">评价时间</label>
+          <div class="form-control">
+            <input type="date" class="f-input" id="suitDate" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-right">
+        <button class="btn btn-primary" type="button" onclick="saveSuitability()">确定</button>
+        <button class="btn btn-default" type="button" onclick="closeModal('suitabilityModal')">取消(Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗 2：室间质评项目结果确认（极简版：结果评价+常用词 + 结果确认明细） ==================== -->
+<div class="modal-mask" id="resultConfirmModal">
+  <div class="modal-box modal-l">
+    <div class="modal-header">
+      <div class="modal-title" id="rcModalTitle">结果确认</div>
+      <button class="modal-close-lite" type="button" onclick="closeModal('resultConfirmModal')" title="关闭(Esc)">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="rc-sec">
+        <div class="form-grid">
+          <div class="form-item">
+            <label class="form-label"><span class="req-star">*</span>结果评价</label>
+            <div class="form-control">
+              <textarea class="f-textarea" id="rcEvalText" rows="4" placeholder="请输入结果评价内容，可点击下方常用词快速填充"></textarea>
+              <div class="phrase-box" id="rcPhraseBox">
+                <div class="phrase-head">
+                  <span class="phrase-tip">双击选择结果评价</span>
+                  <div class="phrase-search-wrap">
+                    <span class="phrase-search-ico">
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.4"/><path d="m11 11 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    </span>
+                    <input type="text" class="phrase-search" id="rcPhraseSearch" placeholder="请输入结果评价" oninput="renderEvalPhrases()" />
+                  </div>
+                </div>
+                <div class="phrase-list" id="rcPhraseList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rc-sec">
+        <div class="sec-bar-title">结果确认明细</div>
+        <div class="sign-toolbar" id="rcSignToolbar">
+          <button class="btn btn-primary" type="button" id="btnSelfSign" onclick="handleSelfConfirmSign()">
+            <span id="btnSelfSignText">本人确认</span>
+          </button>
+          <button class="btn btn-default" type="button" onclick="openBatchAddUserModal()">批量添加</button>
+        </div>
+        <div class="sign-wrap">
+          <table class="std-table" style="width:100%">
+            <thead id="rcSignThead"></thead>
+            <tbody id="rcSignTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-right">
+        <button class="btn btn-primary" type="button" id="btnRcSave" onclick="saveResultConfirm()">保存</button>
+        <button class="btn btn-default" type="button" onclick="closeModal('resultConfirmModal')">关闭(Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗 3：选择确认人员 (Modal-M 二级嵌套 z-level-2，系统标准左右穿梭框) ==================== -->
+<div class="modal-mask z-level-2" id="batchAddUserModal">
+  <div class="modal-box modal-m">
+    <div class="modal-header">
+      <div class="modal-title">选择确认人员</div>
+      <button class="modal-close-lite" type="button" onclick="closeModal('batchAddUserModal')" title="关闭(Esc)">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="batch-bar">
+        <select class="f-select" id="batchGroupFilter" style="width:140px" onchange="renderBatchTransfer()">
+          <option value="">请选择分组</option>
+          <option value="质量管理组">质量管理组</option>
+          <option value="分子病理组">分子病理组</option>
+          <option value="病理诊断组">病理诊断组</option>
+          <option value="免疫组化组">免疫组化组</option>
+          <option value="NGS测序组">NGS测序组</option>
+          <option value="PCR检测组">PCR检测组</option>
+        </select>
+        <input type="text" class="f-input" id="batchUserSearch" style="width:160px" placeholder="请输入姓名" oninput="renderBatchTransfer()" />
+        <div class="filter-field" style="margin-left:auto">
+          <span class="filter-label">确认日期</span>
+          <input type="date" class="f-input" id="batchConfirmDate" style="width:136px" />
+        </div>
+      </div>
+
+      <div class="transfer-wrap">
+        <div class="transfer-pane">
+          <div class="transfer-head">
+            <label><input type="checkbox" id="chkAllLeft" onclick="toggleAllTransfer('left', this.checked)" /> 未选择</label>
+            <span class="transfer-cnt" id="leftTransferCnt">0/0</span>
+          </div>
+          <div class="transfer-body" id="leftTransferBody"></div>
+        </div>
+
+        <div class="transfer-ops">
+          <button class="transfer-btn" type="button" id="btnMoveLeft" onclick="moveTransfer('left')" title="移出已选择">&lt;</button>
+          <button class="transfer-btn" type="button" id="btnMoveRight" onclick="moveTransfer('right')" title="移入已选择">&gt;</button>
+        </div>
+
+        <div class="transfer-pane">
+          <div class="transfer-head">
+            <label><input type="checkbox" id="chkAllRight" onclick="toggleAllTransfer('right', this.checked)" /> 已选择</label>
+            <span class="transfer-cnt" id="rightTransferCnt">0/0</span>
+          </div>
+          <div class="transfer-body" id="rightTransferBody"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-right">
+        <button class="btn btn-primary" type="button" onclick="confirmBatchAddUsers()">确定</button>
+        <button class="btn btn-default" type="button" onclick="closeModal('batchAddUserModal')">关闭(Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const ALL_USERS = [
+    { name: "李何02", gender: "男", group: "质量管理组" },
+    { name: "陈明", gender: "男", group: "分子病理组" },
+    { name: "赵敏", gender: "女", group: "分子病理组" },
+    { name: "苏珊", gender: "女", group: "病理诊断组" },
+    { name: "陆远", gender: "男", group: "病理诊断组" },
+    { name: "周晴", gender: "女", group: "NGS测序组" },
+    { name: "刘洋", gender: "男", group: "免疫组化组" },
+    { name: "马涛", gender: "男", group: "PCR检测组" }
+  ];
+
+  function todayStr() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function buildInitialData() {
+    return {
+      currentUser: "李何02",
+      plans: [
+        {
+          id: "plan-1",
+          plan_name: "2026年肺癌驱动基因室间质评计划",
+          eqa_type: "室间质评",
+          sponsor: "国家卫生健康委临床检验中心（NCCL）",
+          start_date: "2026-03-01",
+          end_date: "2026-11-30",
+          creator: "李何02",
+          audit_status: "审核通过",
+          auditor: "陆远",
+          audit_time: "2026-02-26 14:20:00",
+          audit_remark: "同意按年度计划组织实施",
+          suitability: {
+            conclusion: "适宜",
+            content: "本年度计划覆盖肺癌 EGFR、ALK、KRAS 核心驱动基因检测项目，主办方为国家临检中心，参与频次符合 CNAS 要求，计划适宜。",
+            evaluator: "李何02",
+            eval_date: "2026-12-10"
+          },
+          plan_items: [
+            { project_name: "EGFR基因突变检测（ARMS-PCR）", category: "肿瘤分子病理", owner: "赵敏" },
+            { project_name: "ALK融合基因FISH检测", category: "肿瘤分子病理", owner: "陈明" },
+            { project_name: "KRAS/NRAS/BRAF基因突变联合检测", category: "肿瘤分子病理", owner: "赵敏" }
+          ]
+        },
+        {
+          id: "plan-2",
+          plan_name: "2026年HER2检测室间比对计划",
+          eqa_type: "室间比对",
+          sponsor: "华中科技大学同济医学院附属协和医院",
+          start_date: "2026-11-01",
+          end_date: "2026-12-20",
+          creator: "李何02",
+          audit_status: "审核通过",
+          auditor: "陆远",
+          audit_time: "2026-10-28 09:52:30",
+          audit_remark: "室间比对审核通过",
+          suitability: null,
+          plan_items: [
+            { project_name: "乳腺癌HER2免疫组化室间比对", category: "免疫组化", owner: "陈明" },
+            { project_name: "胃癌HER2基因扩增FISH比对", category: "肿瘤分子病理", owner: "赵敏" }
+          ]
+        },
+        {
+          id: "plan-3",
+          plan_name: "2026年免疫组化专项质评计划",
+          eqa_type: "能力验证",
+          sponsor: "国家病理质控中心（PQCC）",
+          start_date: "2026-06-01",
+          end_date: "2026-12-25",
+          creator: "陈明",
+          audit_status: "审核通过",
+          auditor: "陆远",
+          audit_time: "2026-05-20 11:10:00",
+          audit_remark: "审核通过",
+          suitability: {
+            conclusion: "需调整",
+            content: "PD-L1（22C3）项目本周期样本量偏少，建议下年度增加低表达判读样本比对频次。",
+            evaluator: "陈明",
+            eval_date: "2026-12-12"
+          },
+          plan_items: [
+            { project_name: "PD-L1(22C3)免疫组化质评", category: "免疫组化", owner: "苏珊" },
+            { project_name: "ER/PR免疫组化室间质评", category: "免疫组化", owner: "苏珊" }
+          ]
+        },
+        {
+          id: "plan-4",
+          plan_name: "2026年高通量测序（NGS）能力验证计划",
+          eqa_type: "能力验证",
+          sponsor: "中国合格评定国家认可委员会（CNAS）",
+          start_date: "2026-09-01",
+          end_date: "2026-12-31",
+          creator: "赵敏",
+          audit_status: "待审核",
+          auditor: "",
+          audit_time: "",
+          audit_remark: "",
+          suitability: null,
+          plan_items: [
+            { project_name: "实体瘤体细胞突变大Panel高通量测序", category: "肿瘤分子病理", owner: "陈明" },
+            { project_name: "循环肿瘤DNA（ctDNA）突变检测", category: "肿瘤分子病理", owner: "赵敏" }
+          ]
+        },
+        {
+          id: "plan-5",
+          plan_name: "2025年度特殊染色室间质评计划",
+          eqa_type: "室间质评",
+          sponsor: "国家病理质控中心（PQCC）",
+          start_date: "2025-04-01",
+          end_date: "",
+          creator: "李何02",
+          audit_status: "审核未通过",
+          auditor: "陆远",
+          audit_time: "2025-03-22 16:00:00",
+          audit_remark: "项目安排与本年度常规计划重复，请修订",
+          suitability: null,
+          plan_items: [
+            { project_name: "淀粉染色、抗酸染色质评", category: "特殊染色", owner: "赵敏" }
+          ]
+        }
+      ],
+      projects: [
+        {
+          id: "proj-1", plan_id: "plan-1", eqa_code: "20261202-0001",
+          project_name: "EGFR基因突变检测（ARMS-PCR）", category: "肿瘤分子病理",
+          plan_name: "2026年肺癌驱动基因室间质评计划", eqa_type: "室间质评",
+          sponsor: "国家卫生健康委临床检验中心（NCCL）", expected_start_time: "2026-04-15",
+          register_time: "2026-03-08", owner: "赵敏", current_status: "已完成",
+          step_done: 6, step_total: 6, final_result: "合格", eval_id: "eval-1"
+        },
+        {
+          id: "proj-2", plan_id: "plan-1", eqa_code: "20261202-0002",
+          project_name: "ALK融合基因FISH检测", category: "肿瘤分子病理",
+          plan_name: "2026年肺癌驱动基因室间质评计划", eqa_type: "室间质评",
+          sponsor: "国家卫生健康委临床检验中心（NCCL）", expected_start_time: "2026-05-10",
+          register_time: "2026-03-08", owner: "陈明", current_status: "已完成",
+          step_done: 6, step_total: 6, final_result: "合格", eval_id: "eval-1"
+        },
+        {
+          id: "proj-3", plan_id: "plan-1", eqa_code: "20261202-0003",
+          project_name: "KRAS/NRAS/BRAF基因突变联合检测", category: "肿瘤分子病理",
+          plan_name: "2026年肺癌驱动基因室间质评计划", eqa_type: "室间质评",
+          sponsor: "国家卫生健康委临床检验中心（NCCL）", expected_start_time: "2026-08-20",
+          register_time: "2026-03-08", owner: "赵敏", current_status: "待质评结论及分析",
+          step_done: 4, step_total: 6, final_result: "未出结果", eval_id: null
+        },
+        {
+          id: "proj-4", plan_id: "plan-2", eqa_code: "20261202-0004",
+          project_name: "乳腺癌HER2免疫组化室间比对", category: "免疫组化",
+          plan_name: "2026年HER2检测室间比对计划", eqa_type: "室间比对",
+          sponsor: "华中科技大学同济医学院附属协和医院", expected_start_time: "2026-11-12",
+          register_time: "2026-11-02", owner: "陈明", current_status: "已完成",
+          step_done: 6, step_total: 6, final_result: "合格", eval_id: null
+        },
+        {
+          id: "proj-5", plan_id: "plan-2", eqa_code: "20261202-0005",
+          project_name: "胃癌HER2基因扩增FISH比对", category: "肿瘤分子病理",
+          plan_name: "2026年HER2检测室间比对计划", eqa_type: "室间比对",
+          sponsor: "华中科技大学同济医学院附属协和医院", expected_start_time: "2026-11-18",
+          register_time: "2026-11-02", owner: "赵敏", current_status: "已完成",
+          step_done: 6, step_total: 6, final_result: "不合格", eval_id: null
+        },
+        {
+          id: "proj-6", plan_id: "plan-3", eqa_code: "20261202-0006",
+          project_name: "PD-L1(22C3)免疫组化质评", category: "免疫组化",
+          plan_name: "2026年免疫组化专项质评计划", eqa_type: "能力验证",
+          sponsor: "国家病理质控中心（PQCC）", expected_start_time: "2026-07-05",
+          register_time: "2026-06-10", owner: "苏珊", current_status: "待样本处理",
+          step_done: 3, step_total: 7, final_result: "未出结果", eval_id: null
+        },
+        {
+          id: "proj-7", plan_id: "plan-3", eqa_code: "20261202-0007",
+          project_name: "ER/PR免疫组化室间质评", category: "免疫组化",
+          plan_name: "2026年免疫组化专项质评计划", eqa_type: "能力验证",
+          sponsor: "国家病理质控中心（PQCC）", expected_start_time: "2026-07-05",
+          register_time: "2026-06-10", owner: "苏珊", current_status: "已完成",
+          step_done: 7, step_total: 7, final_result: "合格", eval_id: null
+        }
+      ],
+      resultEvals: {
+        "eval-1": {
+          id: "eval-1",
+          project_ids: ["proj-1", "proj-2"],
+          eval_text: "结果全部通过：是。本轮室间质评项目检测结果全部合格，检测系统性能满足临床需求。",
+          created_by: "李何02",
+          created_at: "2026-12-05",
+          signatures: [
+            { user: "李何02", date: "2026-12-05" },
+            { user: "赵敏", date: "2026-12-06" },
+            { user: "陈明", date: "2026-12-06" }
+          ]
+        }
+      }
+    };
+  }
+
+  let data = buildInitialData();
+  let ui = {
+    view: "plan",
+    selectedPlanId: "plan-1",
+    expandedPlanIds: new Set(["plan-1"]),
+    expandedProjIds: new Set(),
+    checkedProjIds: new Set(),
+    suitabilityPlanId: null,
+    rcDraft: null
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function toast(msg, type = "info") {
+    const box = document.getElementById("toastBox");
+    box.innerHTML = "";
+    const el = document.createElement("div");
+    el.className = `toast-item toast-${type}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 2600);
+  }
+
+  function toggleSidebar() {
+    const sb = document.getElementById("subSidebar");
+    sb.classList.toggle("collapsed");
+    try { localStorage.setItem("eqa_sidebar_collapsed", sb.classList.contains("collapsed") ? "1" : "0"); } catch (e) {}
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add("show"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("show"); }
+
+  // Esc 仅关闭最顶层弹窗（规范 5.6）
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      const order = ["batchAddUserModal", "resultConfirmModal", "suitabilityModal"];
+      for (const id of order) {
+        const el = document.getElementById(id);
+        if (el.classList.contains("show")) {
+          el.classList.remove("show");
+          break;
+        }
+      }
+    }
+  });
+
+  function onSwitchUser(u) {
+    data.currentUser = u;
+    toast(`已切换当前登录账号为 ${u}`, "info");
+    if (document.getElementById("resultConfirmModal").classList.contains("show")) {
+      renderResultConfirmModal();
+    }
+  }
+
+  function currentYearRange() {
+    const y = new Date().getFullYear();
+    return { start: `${y}-01-01`, end: `${y}-12-31` };
+  }
+
+  function applyDefaultPlanYear() {
+    const yr = currentYearRange();
+    document.getElementById("fPlanStart").value = yr.start;
+    document.getElementById("fPlanEnd").value = yr.end;
+  }
+
+  function resetDemoData() {
+    data = buildInitialData();
+    ui.selectedPlanId = "plan-1";
+    ui.expandedPlanIds = new Set(["plan-1"]);
+    ui.expandedProjIds = new Set();
+    ui.checkedProjIds = new Set();
+    document.getElementById("currentUserSelect").value = data.currentUser;
+    document.getElementById("fPlanName").value = "";
+    applyDefaultPlanYear();
+    renderPlanTable();
+    resetProjFilters(false);
+    toast("演示数据已重置", "success");
+  }
+
+  function switchView(v) {
+    ui.view = v;
+    ["plan", "project"].forEach(k => {
+      const cap = k[0].toUpperCase() + k.slice(1);
+      document.getElementById("view" + cap).classList.toggle("active", v === k);
+      document.getElementById("menu" + cap).classList.toggle("active", v === k);
+      document.getElementById("tab" + cap).classList.toggle("active", v === k);
+    });
+    if (v === "plan") renderPlanTable();
+    else renderProjectTable();
+  }
+
+  /* ================= 视图一：室间质评计划 ================= */
+  function getFilteredPlans() {
+    const qName = (document.getElementById("fPlanName").value || "").trim().toLowerCase();
+    const qStart = document.getElementById("fPlanStart").value || "";
+    const qEnd = document.getElementById("fPlanEnd").value || "";
+    return data.plans.filter(p => {
+      if (qName && !p.plan_name.toLowerCase().includes(qName)) return false;
+      if (qStart || qEnd) {
+        const ps = p.start_date || "";
+        const pe = p.end_date || ps;
+        if (!ps && !pe) return false;
+        if (qStart && pe && pe < qStart) return false;
+        if (qEnd && ps && ps > qEnd) return false;
+      }
+      return true;
+    });
+  }
+
+  function getPlanProgressRows(plan) {
+    if (plan.audit_status === "审核通过") {
+      return data.projects.filter(pr => pr.plan_id === plan.id).map(pr => ({
+        eqa_code: pr.eqa_code,
+        project_name: pr.project_name,
+        category: pr.category,
+        owner: pr.owner,
+        status: pr.current_status,
+        final_result: pr.final_result,
+        project_id: pr.id
+      }));
+    }
+    return (plan.plan_items || []).map(it => ({
+      eqa_code: "",
+      project_name: it.project_name,
+      category: it.category,
+      owner: it.owner,
+      status: "",
+      final_result: "",
+      project_id: null
+    }));
+  }
+
+  function renderPlanTable() {
+    const list = getFilteredPlans();
+    document.getElementById("planTotal").textContent = list.length;
+
+    const tbody = document.getElementById("planTbody");
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="16" class="col-c" style="color:var(--text-secondary);padding:30px">暂无匹配的室间质评计划</td></tr>`;
+      return;
+    }
+
+    const html = [];
+    list.forEach((p, idx) => {
+      const sel = ui.selectedPlanId === p.id ? "selected" : "";
+      const isExp = ui.expandedPlanIds.has(p.id);
+      const subRows = getPlanProgressRows(p);
+      const itemCount = subRows.length;
+
+      const auditCls = p.audit_status === "审核通过" ? "is-success" : (p.audit_status === "审核未通过" ? "is-danger" : "is-warning");
+      const s = p.audit_status === "审核通过" ? p.suitability : null;
+      const evalContentHtml = s
+        ? `<span class="cell-clip" style="max-width:155px" title="${esc(s.content)}">${esc(s.content)}</span>`
+        : "";
+      const evalUser = s ? esc(s.evaluator) : "";
+      const evalTime = s ? esc(s.eval_date) : "";
+
+      html.push(`
+        <tr class="data-row ${sel}" onclick="selectPlanRow('${p.id}')">
+          <td class="col-c">${idx + 1}</td>
+          <td><span class="link-text cell-clip" style="max-width:175px" title="${esc(p.plan_name)}" onclick="event.stopPropagation();togglePlanExpand('${p.id}')">${esc(p.plan_name)}</span></td>
+          <td>${esc(p.eqa_type)}</td>
+          <td><span class="cell-clip" style="max-width:150px" title="${esc(p.sponsor)}">${esc(p.sponsor)}</span></td>
+          <td class="col-c">${esc(p.start_date)}</td>
+          <td class="col-c">${esc(p.end_date)}</td>
+          <td class="col-c" onclick="event.stopPropagation()">
+            <div class="tab-khrs-div" onclick="togglePlanExpand('${p.id}')" title="点击展开/折叠预览项目状态">
+              <div class="tab-khrs-div1"><span class="tab-khrs-span">${itemCount}</span></div>
+            </div>
+          </td>
+          <td>${esc(p.creator)}</td>
+          <td class="col-c"><span class="std-tag ${auditCls}">${esc(p.audit_status)}</span></td>
+          <td>${esc(p.auditor)}</td>
+          <td class="col-c">${esc(p.audit_time)}</td>
+          <td><span class="cell-clip" style="max-width:128px" title="${esc(p.audit_remark)}">${esc(p.audit_remark)}</span></td>
+          <td>${evalContentHtml}</td>
+          <td>${evalUser}</td>
+          <td class="col-c">${evalTime}</td>
+          <td class="col-c sticky-right" onclick="event.stopPropagation()">
+            <button class="btn-table" type="button" onclick="toast('计划编辑沿用现有弹窗','info')">编辑</button>
+            <button class="btn-table danger" type="button" onclick="toast('示例数据保护，暂不删除','warn')">删除</button>
+          </td>
+        </tr>`);
+
+      if (isExp) {
+        const rowsHtml = subRows.length ? subRows.map(r => `
+            <tr>
+              <td style="width:136px">${esc(r.eqa_code)}</td>
+              <td>${esc(r.project_name)}</td>
+              <td style="width:130px">${esc(r.category)}</td>
+              <td style="width:100px">${esc(r.owner)}</td>
+              <td style="width:165px">${esc(r.status)}</td>
+              <td style="width:92px">${esc(r.final_result)}</td>
+            </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--text-secondary)">暂无关联项目</td></tr>`;
+
+        html.push(`
+          <tr class="plan-expand-row">
+            <td colspan="16">
+              <div class="exam-sub-wrap">
+                <table class="exam-sub-table">
+                  <thead>
+                    <tr>
+                      <th style="width:136px">质评编号</th>
+                      <th>项目名称</th>
+                      <th style="width:130px">项目分类</th>
+                      <th style="width:100px">项目负责人</th>
+                      <th style="width:165px">当前状态</th>
+                      <th style="width:92px">质评结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </td>
+          </tr>`);
+      }
+    });
+    tbody.innerHTML = html.join("");
+  }
+
+  function selectPlanRow(id) {
+    ui.selectedPlanId = ui.selectedPlanId === id ? null : id;
+    renderPlanTable();
+  }
+
+  function togglePlanExpand(id) {
+    if (ui.expandedPlanIds.has(id)) ui.expandedPlanIds.delete(id);
+    else ui.expandedPlanIds.add(id);
+    renderPlanTable();
+  }
+
+  function resetPlanFilters(showToast = true) {
+    document.getElementById("fPlanStart").value = "";
+    document.getElementById("fPlanEnd").value = "";
+    document.getElementById("fPlanName").value = "";
+    renderPlanTable();
+    if (showToast) toast("已清空查询条件", "info");
+  }
+
+  function auditSelectedPlan() {
+    if (!ui.selectedPlanId) { toast("请选择至少一条记录", "warn"); return; }
+    const p = data.plans.find(x => x.id === ui.selectedPlanId);
+    if (!p) return;
+    if (p.audit_status === "审核通过") { toast("该计划已审核通过", "info"); return; }
+    p.audit_status = "审核通过";
+    p.auditor = data.currentUser;
+    p.audit_time = todayStr() + " 10:15:00";
+    p.audit_remark = "审核通过";
+    (p.plan_items || []).forEach((it, idx) => {
+      data.projects.push({
+        id: `proj-gen-${Date.now()}-${idx}`, plan_id: p.id, eqa_code: `20261215-00${idx + 1}`,
+        project_name: it.project_name, category: it.category, plan_name: p.plan_name,
+        eqa_type: p.eqa_type, sponsor: p.sponsor, expected_start_time: p.start_date,
+        register_time: todayStr(), owner: it.owner, current_status: "待样本接收",
+        step_done: 1, step_total: 6, final_result: "未出结果", eval_id: null
+      });
+    });
+    renderPlanTable();
+    toast("计划审核通过，已自动生成关联室间质评项目", "success");
+  }
+
+  function openSuitabilityModal(planId) {
+    const pid = planId || ui.selectedPlanId;
+    if (!pid) { toast("请选择至少一条记录", "warn"); return; }
+    const plan = data.plans.find(p => p.id === pid);
+    if (!plan) return;
+    if (plan.audit_status !== "审核通过") {
+      toast("仅审核通过的室间质评计划支持计划评价", "warn");
+      return;
+    }
+    ui.suitabilityPlanId = pid;
+    document.getElementById("suitPlanName").value = plan.plan_name;
+    const s = plan.suitability;
+    document.getElementById("suitContent").value = s ? s.content : "";
+    document.getElementById("suitEvaluator").value = s ? s.evaluator : data.currentUser;
+    document.getElementById("suitDate").value = s ? s.eval_date : todayStr();
+    openModal("suitabilityModal");
+  }
+
+  function saveSuitability() {
+    const plan = data.plans.find(p => p.id === ui.suitabilityPlanId);
+    if (!plan) return;
+    const content = document.getElementById("suitContent").value.trim();
+    const evaluator = document.getElementById("suitEvaluator").value;
+    const eval_date = document.getElementById("suitDate").value || todayStr();
+    if (!content) { toast("请填写计划评价", "warn"); return; }
+    plan.suitability = { content, evaluator, eval_date };
+    closeModal("suitabilityModal");
+    renderPlanTable();
+    toast("计划评价已保存", "success");
+  }
+
+  function getPlanExportProjectRows(plan) {
+    if (plan.audit_status === "审核通过") {
+      return data.projects.filter(pr => pr.plan_id === plan.id).map(pr => {
+        const ev = pr.eval_id ? data.resultEvals[pr.eval_id] : null;
+        const sigText = ev && ev.signatures && ev.signatures.length
+          ? ev.signatures.map(sig => `${sig.user}（${sig.date}）`).join("\n")
+          : "";
+        return {
+          eqa_code: pr.eqa_code || "",
+          project_name: pr.project_name || "",
+          category: pr.category || "",
+          owner: pr.owner || "",
+          expected_start_time: pr.expected_start_time || "",
+          register_time: pr.register_time || "",
+          current_status: pr.current_status || "",
+          final_result: pr.final_result || "",
+          eval_text: ev ? ev.eval_text : "",
+          confirm_detail: sigText
+        };
+      });
+    }
+    return (plan.plan_items || []).map(it => ({
+      eqa_code: "",
+      project_name: it.project_name || "",
+      category: it.category || "",
+      owner: it.owner || "",
+      expected_start_time: "",
+      register_time: "",
+      current_status: "",
+      final_result: "",
+      eval_text: "",
+      confirm_detail: ""
+    }));
+  }
+
+  function exportPlansExcel() {
+    const list = getFilteredPlans();
+    if (!list.length) { toast("当前筛选条件下暂无可导出数据", "warn"); return; }
+
+    const planCols = [
+      "序号", "室间质评计划名称", "质评类型", "主办方或对比方",
+      "计划开始时间", "计划结束时间", "项目数", "创建人",
+      "审核状态", "审核人", "审核时间", "审核说明",
+      "计划评价", "评价人", "评价时间"
+    ];
+    const projCols = [
+      "质评编号", "项目名称", "项目分类", "项目负责人",
+      "预计开始时间", "报名时间", "当前状态", "质评结果",
+      "结果评价", "确认人及日期"
+    ];
+    const colWidths = [
+      8, 30, 12, 30, 14, 14, 9, 11, 12, 11, 20, 24, 34, 11, 14,
+      16, 30, 15, 12, 14, 14, 18, 12, 34, 24
+    ];
+    const planCount = planCols.length;
+    const totalCols = planCount + projCols.length;
+
+    // 行 1：分组大表头；行 2：字段表头
+    const groupRow = new Array(totalCols).fill("");
+    groupRow[0] = "室间质评计划";
+    groupRow[planCount] = "室间质评项目";
+
+    const rows = [
+      { cells: groupRow, type: "group" },
+      { cells: [...planCols, ...projCols], type: "header" }
+    ];
+    const merges = [
+      { r1: 1, c1: 1, r2: 1, c2: planCount },
+      { r1: 1, c1: planCount + 1, r2: 1, c2: totalCols }
+    ];
+
+    let totalProjRows = 0;
+    list.forEach((p, idx) => {
+      const subRows = getPlanExportProjectRows(p);
+      const s = p.audit_status === "审核通过" ? p.suitability : null;
+      const planVals = [
+        idx + 1, p.plan_name, p.eqa_type, p.sponsor,
+        p.start_date, p.end_date, subRows.length, p.creator,
+        p.audit_status, p.auditor, p.audit_time, p.audit_remark,
+        s ? s.content : "", s ? s.evaluator : "", s ? s.eval_date : ""
+      ];
+      const startRowNum = rows.length + 1; // 1-based Excel 行号
+      const itemsToWrite = subRows.length ? subRows : [{
+        eqa_code: "", project_name: "", category: "", owner: "",
+        expected_start_time: "", register_time: "", current_status: "",
+        final_result: "", eval_text: "", confirm_detail: ""
+      }];
+
+      itemsToWrite.forEach((pr, subIdx) => {
+        const leftPart = subIdx === 0 ? planVals : new Array(planCount).fill("");
+        const rightPart = [
+          pr.eqa_code, pr.project_name, pr.category, pr.owner,
+          pr.expected_start_time, pr.register_time, pr.current_status, pr.final_result,
+          pr.eval_text, pr.confirm_detail
+        ];
+        rows.push({ cells: [...leftPart, ...rightPart], type: "data" });
+      });
+
+      if (itemsToWrite.length > 1) {
+        const endRowNum = startRowNum + itemsToWrite.length - 1;
+        for (let c = 1; c <= planCount; c++) {
+          merges.push({ r1: startRowNum, c1: c, r2: endRowNum, c2: c });
+        }
+      }
+      totalProjRows += subRows.length;
+    });
+
+    const centerCols = new Set([1, 3, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 18, 19, 20, 21, 22, 23]);
+    downloadXlsx({
+      sheetName: "室间质评计划与项目",
+      filename: `室间质评计划与项目_${todayStr()}.xlsx`,
+      rows,
+      merges,
+      colWidths,
+      planColCount: planCount,
+      centerCols
+    });
+    toast(`已导出 ${list.length} 条质评计划（含 ${totalProjRows} 条质评项目）`, "success");
+  }
+
+  function jumpToProject(projectId) {
+    switchView("project");
+    ui.checkedProjIds.clear();
+    ui.checkedProjIds.add(projectId);
+    renderProjectTable();
+    toast("已定位至室间质评项目列表", "info");
+  }
+
+  /* ================= 视图二：室间质评项目 ================= */
+  function getFilteredProjects() {
+    const qPlan = (document.getElementById("fProjPlan").value || "").trim().toLowerCase();
+    const qName = (document.getElementById("fProjName").value || "").trim().toLowerCase();
+    const qType = document.getElementById("fProjType").value || "";
+    const qRes = document.getElementById("fProjResult").value || "";
+    return data.projects.filter(pr => {
+      if (qPlan && !pr.plan_name.toLowerCase().includes(qPlan)) return false;
+      if (qName && !pr.project_name.toLowerCase().includes(qName)) return false;
+      if (qType && pr.eqa_type !== qType) return false;
+      if (qRes && pr.final_result !== qRes) return false;
+      return true;
+    });
+  }
+
+  function resetProjFilters(showToast = true) {
+    document.getElementById("fProjPlan").value = "";
+    document.getElementById("fProjName").value = "";
+    document.getElementById("fProjType").value = "";
+    document.getElementById("fProjResult").value = "";
+    renderProjectTable();
+    if (showToast) toast("已清空查询条件", "info");
+  }
+
+  function renderProjectTable() {
+    const list = getFilteredProjects();
+    const passCnt = list.filter(x => x.final_result === "合格").length;
+    const failCnt = list.filter(x => x.final_result === "不合格").length;
+    const pendCnt = list.length - passCnt - failCnt;
+    document.getElementById("stTotal").textContent = list.length;
+    document.getElementById("stPass").textContent = passCnt;
+    document.getElementById("stFail").textContent = failCnt;
+    document.getElementById("stPending").textContent = pendCnt;
+    document.getElementById("projTotal").textContent = list.length;
+
+    const tbody = document.getElementById("projectTbody");
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="15" class="col-c" style="color:var(--text-secondary);padding:30px">暂无室间质评项目</td></tr>`;
+      return;
+    }
+
+    const html = [];
+    list.forEach((pr, idx) => {
+      const checked = ui.checkedProjIds.has(pr.id);
+      const isExp = ui.expandedProjIds.has(pr.id);
+      const resColor = pr.final_result === "合格" ? "color:var(--color-success)"
+                     : (pr.final_result === "不合格" ? "color:var(--color-danger)" : "color:var(--text-secondary)");
+
+      let evalPreviewHtml = "";
+      if (pr.eval_id && data.resultEvals[pr.eval_id]) {
+        const ev = data.resultEvals[pr.eval_id];
+        evalPreviewHtml = `<span class="link-text cell-clip" style="max-width:170px" title="${esc(ev.eval_text)}" onclick="event.stopPropagation();openResultConfirmByEval('${ev.id}', true)">${esc(ev.eval_text)}</span>`;
+      }
+
+      html.push(`
+        <tr class="data-row ${checked ? "selected" : ""}" onclick="toggleProjCheck('${pr.id}')">
+          <td class="col-c" onclick="event.stopPropagation()">
+            <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleProjCheck('${pr.id}')" />
+          </td>
+          <td class="col-c">${idx + 1}</td>
+          <td>${esc(pr.eqa_code)}</td>
+          <td><span class="link-text cell-clip" title="${esc(pr.project_name)}" onclick="event.stopPropagation();toast('项目详情编辑沿用现有8环节页面','info')">${esc(pr.project_name)}</span></td>
+          <td>${esc(pr.category)}</td>
+          <td><span class="cell-clip" title="${esc(pr.plan_name)}">${esc(pr.plan_name)}</span></td>
+          <td>${esc(pr.eqa_type)}</td>
+          <td class="col-c" onclick="event.stopPropagation();toggleProjExpand('${pr.id}')">
+            <span class="link-text" title="点击展开当前流程">${esc(pr.current_status)} ${isExp ? "▴" : "▾"}</span>
+          </td>
+          <td class="col-c" style="${resColor}">${esc(pr.final_result)}</td>
+          <td>${evalPreviewHtml}</td>
+          <td>${esc(pr.owner)}</td>
+          <td><span class="cell-clip" title="${esc(pr.sponsor)}">${esc(pr.sponsor)}</span></td>
+          <td class="col-c">${esc(pr.expected_start_time)}</td>
+          <td class="col-c">${esc(pr.register_time)}</td>
+          <td class="col-c sticky-right" onclick="event.stopPropagation()">
+            <button class="btn-table" type="button" onclick="toast('项目编辑沿用现有页面','info')">编辑</button>
+            <button class="btn-table danger" type="button" onclick="toast('示例数据保护，暂不删除','warn')">删除</button>
+          </td>
+        </tr>`);
+
+      if (isExp) {
+        const steps = ["基本信息描述", "样本接收", "样本处理", "检测过程与比对记录", "质评结论及分析", "已完成"];
+        const nodes = steps.map((nm, sIdx) => {
+          const done = sIdx < pr.step_done;
+          const curr = sIdx === pr.step_done;
+          const cls = done ? "is-done" : (curr ? "is-current" : "");
+          return `
+            <div class="flow-node ${cls}">
+              <div class="flow-node-top">
+                <div class="flow-line-left ${sIdx > 0 && (sIdx - 1) < pr.step_done ? "flow-line-done" : ""}"></div>
+                <div class="flow-dot"></div>
+                <div class="flow-line-right ${done ? "flow-line-done" : ""}"></div>
+              </div>
+              <div class="flow-label">${nm}</div>
+            </div>`;
+        }).join("");
+        html.push(`<tr class="proj-expand-row"><td colspan="15"><div class="flow-title">当前流程</div><div class="flow-steps">${nodes}</div></td></tr>`);
+      }
+    });
+    tbody.innerHTML = html.join("");
+    document.getElementById("chkAllProj").checked = list.length > 0 && list.every(x => ui.checkedProjIds.has(x.id));
+  }
+
+  function toggleProjCheck(id) {
+    if (ui.checkedProjIds.has(id)) ui.checkedProjIds.delete(id);
+    else ui.checkedProjIds.add(id);
+    renderProjectTable();
+  }
+
+  function toggleAllProjCheck(cb) {
+    const list = getFilteredProjects();
+    if (cb.checked) list.forEach(x => ui.checkedProjIds.add(x.id));
+    else list.forEach(x => ui.checkedProjIds.delete(x.id));
+    renderProjectTable();
+  }
+
+  function toggleProjExpand(id) {
+    if (ui.expandedProjIds.has(id)) ui.expandedProjIds.delete(id);
+    else ui.expandedProjIds.add(id);
+    renderProjectTable();
+  }
+
+  /* ================= 结果确认与本人确认明细表 ================= */
+  const EVAL_PHRASES = [
+    "结果全部通过：是。本轮质评项目全部合格，检测性能在控。",
+    "结果全部通过：否。未通过原因分析：",
+    "已完成仪器校准与试剂批间核查，并组织相关检测人员完成再培训。",
+    "已启动纠正措施并安排补充室间比对验证。",
+    "结果与预期一致，符合实验室质量要求。"
+  ];
+
+  function renderEvalPhrases() {
+    const q = (document.getElementById("rcPhraseSearch")?.value || "").trim().toLowerCase();
+    const list = EVAL_PHRASES.filter(t => !q || t.toLowerCase().includes(q));
+    const box = document.getElementById("rcPhraseList");
+    if (!box) return;
+    box.innerHTML = list.length
+      ? list.map(t => `<div class="phrase-item" ondblclick="appendEvalPhrase('${esc(t)}')" title="双击选择">${esc(t)}</div>`).join("")
+      : `<div style="font-size:12px;color:var(--text-secondary);padding:6px">无匹配常用词</div>`;
+  }
+
+  function appendEvalPhrase(text) {
+    const el = document.getElementById("rcEvalText");
+    if (!el || el.disabled) return;
+    const cur = el.value.trim();
+    el.value = cur ? `${cur}，${text}` : text;
+    if (ui.rcDraft) ui.rcDraft.eval_text = el.value;
+    el.focus();
+  }
+
+  function openResultConfirmFromSelection() {
+    const ids = Array.from(ui.checkedProjIds);
+    if (!ids.length) { toast("请选择至少一条记录", "warn"); return; }
+    const picked = ids.map(id => data.projects.find(p => p.id === id)).filter(Boolean);
+
+    const evalIds = [...new Set(picked.map(p => p.eval_id).filter(Boolean))];
+    if (evalIds.length === 1 && picked.every(p => p.eval_id === evalIds[0])) {
+      openResultConfirmByEval(evalIds[0], false);
+      return;
+    }
+    if (evalIds.length > 0) {
+      toast("所选项目中包含已完成结果确认的数据，请单选对应批次编辑", "warn");
+      return;
+    }
+    if (picked.some(p => p.final_result === "未出结果")) {
+      toast("所选项目中存在「未出结果」记录，请出结果后再进行结果确认", "warn");
+      return;
+    }
+
+    ui.rcDraft = {
+      eval_id: null,
+      project_ids: picked.map(p => p.id),
+      eval_text: "",
+      signatures: [],
+      newlyAddedIndex: -1,
+      readonly: false
+    };
+    document.getElementById("rcPhraseSearch").value = "";
+    renderResultConfirmModal();
+    openModal("resultConfirmModal");
+  }
+
+  function openResultConfirmByEval(evalId, readonly = false) {
+    const ev = data.resultEvals[evalId];
+    if (!ev) return;
+    ui.rcDraft = {
+      eval_id: ev.id,
+      project_ids: [...ev.project_ids],
+      eval_text: ev.eval_text || "",
+      signatures: ev.signatures.map(s => ({ ...s })),
+      newlyAddedIndex: -1,
+      readonly: !!readonly
+    };
+    document.getElementById("rcPhraseSearch").value = "";
+    renderResultConfirmModal();
+    openModal("resultConfirmModal");
+  }
+
+  function renderResultConfirmModal() {
+    const d = ui.rcDraft;
+    if (!d) return;
+    const isReadonly = !!d.readonly;
+    document.getElementById("rcModalTitle").textContent = isReadonly ? "查看结果确认" : "结果确认";
+
+    const evalEl = document.getElementById("rcEvalText");
+    evalEl.value = d.eval_text || "";
+    evalEl.readOnly = isReadonly;
+    evalEl.disabled = false;
+    evalEl.style.background = isReadonly ? "var(--fill-head-light)" : "#FFF";
+    document.getElementById("rcPhraseBox").style.display = isReadonly ? "none" : "block";
+    document.getElementById("rcSignToolbar").style.display = isReadonly ? "none" : "flex";
+    document.getElementById("btnRcSave").style.display = isReadonly ? "none" : "inline-flex";
+    if (!isReadonly) renderEvalPhrases();
+
+    // 动态表头：只读查看态隐藏操作列，编辑态展示操作列
+    document.getElementById("rcSignThead").innerHTML = isReadonly
+      ? `<tr>
+           <th class="col-c" style="width:68px">序号</th>
+           <th>用户姓名</th>
+           <th class="col-c" style="width:200px">确认日期</th>
+         </tr>`
+      : `<tr>
+           <th class="col-c" style="width:68px">序号</th>
+           <th>用户姓名</th>
+           <th class="col-c" style="width:170px">确认日期</th>
+           <th class="col-c" style="width:118px">操作</th>
+         </tr>`;
+
+    const signs = d.signatures || [];
+    const signTbody = document.getElementById("rcSignTbody");
+    if (!signs.length) {
+      signTbody.innerHTML = `<tr><td colspan="${isReadonly ? 3 : 4}" class="col-c" style="color:var(--text-secondary);padding:24px">${isReadonly ? "暂无确认记录" : "暂无确认记录，点击上方【本人确认】或【批量添加】新增记录"}</td></tr>`;
+    } else {
+      signTbody.innerHTML = signs.map((s, idx) => {
+        if (isReadonly) {
+          return `
+            <tr>
+              <td class="col-c">${idx + 1}</td>
+              <td>${esc(s.user)}</td>
+              <td class="col-c">${esc(s.date)}</td>
+            </tr>`;
+        }
+        const isEditing = !!s._editing;
+        const dateCell = isEditing
+          ? `<input type="date" class="sign-date-input" value="${esc(s.date)}" onchange="updateSignDate(${idx}, this.value)" />`
+          : esc(s.date);
+        const actionBtns = isEditing
+          ? `<button class="btn-table" type="button" onclick="toggleSignRowEdit(${idx}, false)">完成</button>
+             <button class="btn-table danger" type="button" onclick="removeSignRow(${idx})">删除</button>`
+          : `<button class="btn-table" type="button" onclick="toggleSignRowEdit(${idx}, true)">编辑</button>
+             <button class="btn-table danger" type="button" onclick="removeSignRow(${idx})">删除</button>`;
+        return `
+          <tr class="${d.newlyAddedIndex === idx ? "row-added" : ""}">
+            <td class="col-c">${idx + 1}</td>
+            <td>${esc(s.user)}</td>
+            <td class="col-c">${dateCell}</td>
+            <td class="col-c">${actionBtns}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    if (!isReadonly) {
+      const btn = document.getElementById("btnSelfSign");
+      const btnTxt = document.getElementById("btnSelfSignText");
+      btn.disabled = false;
+      btnTxt.textContent = "本人确认";
+    }
+  }
+
+  function toggleSignRowEdit(idx, flag) {
+    if (!ui.rcDraft || !ui.rcDraft.signatures[idx]) return;
+    ui.rcDraft.eval_text = document.getElementById("rcEvalText").value;
+    ui.rcDraft.signatures[idx]._editing = flag;
+    renderResultConfirmModal();
+  }
+
+  function updateSignDate(idx, val) {
+    if (!ui.rcDraft || !ui.rcDraft.signatures[idx]) return;
+    ui.rcDraft.signatures[idx].date = val || todayStr();
+  }
+
+  function removeSignRow(idx) {
+    if (!ui.rcDraft || !ui.rcDraft.signatures[idx]) return;
+    ui.rcDraft.eval_text = document.getElementById("rcEvalText").value;
+    ui.rcDraft.signatures.splice(idx, 1);
+    ui.rcDraft.newlyAddedIndex = -1;
+    renderResultConfirmModal();
+  }
+
+  /* 批量添加确认人（系统标准左右穿梭框） */
+  let transferPicked = [];      // 已移入右侧的人员姓名数组
+  let transferLeftChk = new Set();
+  let transferRightChk = new Set();
+
+  function openBatchAddUserModal() {
+    if (!ui.rcDraft) return;
+    ui.rcDraft.eval_text = document.getElementById("rcEvalText").value;
+    transferPicked = [];
+    transferLeftChk = new Set();
+    transferRightChk = new Set();
+    document.getElementById("batchConfirmDate").value = todayStr();
+    document.getElementById("batchGroupFilter").value = "";
+    document.getElementById("batchUserSearch").value = "";
+    renderBatchTransfer();
+    openModal("batchAddUserModal");
+  }
+
+  function getLeftTransferList() {
+    const grp = document.getElementById("batchGroupFilter")?.value || "";
+    const q = (document.getElementById("batchUserSearch")?.value || "").trim().toLowerCase();
+    return ALL_USERS.filter(u =>
+      !transferPicked.includes(u.name) &&
+      (!grp || u.group === grp) &&
+      (!q || u.name.toLowerCase().includes(q))
+    );
+  }
+
+  function getRightTransferList() {
+    return transferPicked.map(nm => ALL_USERS.find(u => u.name === nm)).filter(Boolean);
+  }
+
+  function renderBatchTransfer() {
+    const leftList = getLeftTransferList();
+    const rightList = getRightTransferList();
+
+    document.getElementById("leftTransferCnt").textContent = `${transferLeftChk.size}/${leftList.length}`;
+    document.getElementById("rightTransferCnt").textContent = `${transferRightChk.size}/${rightList.length}`;
+    document.getElementById("chkAllLeft").checked = leftList.length > 0 && leftList.every(u => transferLeftChk.has(u.name));
+    document.getElementById("chkAllRight").checked = rightList.length > 0 && rightList.every(u => transferRightChk.has(u.name));
+
+    const btnR = document.getElementById("btnMoveRight");
+    const btnL = document.getElementById("btnMoveLeft");
+    btnR.disabled = transferLeftChk.size === 0;
+    btnR.classList.toggle("is-active", transferLeftChk.size > 0);
+    btnL.disabled = transferRightChk.size === 0;
+    btnL.classList.toggle("is-active", transferRightChk.size > 0);
+
+    document.getElementById("leftTransferBody").innerHTML = leftList.length
+      ? leftList.map(u => `
+          <div class="transfer-row" onclick="toggleTransferItem('left','${esc(u.name)}')">
+            <input type="checkbox" ${transferLeftChk.has(u.name) ? "checked" : ""} onclick="event.stopPropagation();toggleTransferItem('left','${esc(u.name)}')" />
+            <span class="transfer-name">${esc(u.name)}</span>
+            <span class="transfer-meta">${esc(u.gender)}</span>
+            <span class="transfer-meta">${esc(u.group)}</span>
+          </div>`).join("")
+      : `<div style="text-align:center;color:var(--text-secondary);padding:24px;font-size:12px">暂无可选人员</div>`;
+
+    document.getElementById("rightTransferBody").innerHTML = rightList.length
+      ? rightList.map(u => `
+          <div class="transfer-row" onclick="toggleTransferItem('right','${esc(u.name)}')">
+            <input type="checkbox" ${transferRightChk.has(u.name) ? "checked" : ""} onclick="event.stopPropagation();toggleTransferItem('right','${esc(u.name)}')" />
+            <span class="transfer-name">${esc(u.name)}</span>
+            <span class="transfer-meta">${esc(u.gender)}</span>
+            <span class="transfer-meta">${esc(u.group)}</span>
+          </div>`).join("")
+      : `<div style="text-align:center;color:var(--text-secondary);padding:24px;font-size:12px">请从左侧勾选并移入人员</div>`;
+  }
+
+  function toggleTransferItem(side, name) {
+    const set = side === "left" ? transferLeftChk : transferRightChk;
+    if (set.has(name)) set.delete(name);
+    else set.add(name);
+    renderBatchTransfer();
+  }
+
+  function toggleAllTransfer(side, checked) {
+    const list = side === "left" ? getLeftTransferList() : getRightTransferList();
+    const set = side === "left" ? transferLeftChk : transferRightChk;
+    set.clear();
+    if (checked) list.forEach(u => set.add(u.name));
+    renderBatchTransfer();
+  }
+
+  function moveTransfer(dir) {
+    if (dir === "right" && transferLeftChk.size) {
+      transferLeftChk.forEach(nm => {
+        if (!transferPicked.includes(nm)) transferPicked.push(nm);
+      });
+      transferLeftChk.clear();
+    } else if (dir === "left" && transferRightChk.size) {
+      transferPicked = transferPicked.filter(nm => !transferRightChk.has(nm));
+      transferRightChk.clear();
+    }
+    renderBatchTransfer();
+  }
+
+  function confirmBatchAddUsers() {
+    if (!ui.rcDraft) return;
+    if (!transferPicked.length) {
+      toast("请选择至少一条记录", "warn");
+      return;
+    }
+    const cDate = document.getElementById("batchConfirmDate").value || todayStr();
+    transferPicked.forEach(name => {
+      ui.rcDraft.signatures.push({ user: name, date: cDate });
+    });
+    ui.rcDraft.newlyAddedIndex = ui.rcDraft.signatures.length - 1;
+    closeModal("batchAddUserModal");
+    renderResultConfirmModal();
+    toast(`已批量添加 ${transferPicked.length} 条确认记录`, "success");
+  }
+
+  function handleSelfConfirmSign() {
+    const d = ui.rcDraft;
+    if (!d) return;
+    d.eval_text = document.getElementById("rcEvalText").value.trim();
+    d.signatures.push({
+      user: data.currentUser,
+      date: todayStr()
+    });
+    d.newlyAddedIndex = d.signatures.length - 1;
+    renderResultConfirmModal();
+    toast(`已新增「${data.currentUser}」的确认记录`, "success");
+  }
+
+  function saveResultConfirm() {
+    const d = ui.rcDraft;
+    if (!d) return;
+    const evalText = document.getElementById("rcEvalText").value.trim();
+    if (!evalText) { toast("请填写结果评价", "warn"); return; }
+    if (!d.signatures.length) {
+      d.signatures.push({ user: data.currentUser, date: todayStr() });
+    }
+    const evalId = d.eval_id || `eval-${Date.now()}`;
+    data.resultEvals[evalId] = {
+      id: evalId,
+      project_ids: [...d.project_ids],
+      eval_text: evalText,
+      created_by: d.eval_id ? (data.resultEvals[evalId]?.created_by || data.currentUser) : data.currentUser,
+      created_at: d.eval_id ? (data.resultEvals[evalId]?.created_at || todayStr()) : todayStr(),
+      signatures: d.signatures.map(s => ({ user: s.user, date: s.date }))
+    };
+    d.project_ids.forEach(pid => {
+      const pr = data.projects.find(x => x.id === pid);
+      if (pr) pr.eval_id = evalId;
+    });
+    ui.checkedProjIds.clear();
+    closeModal("resultConfirmModal");
+    renderProjectTable();
+    toast("结果评价与确认明细已保存", "success");
+  }
+
+  function exportProjectsExcel() {
+    const list = getFilteredProjects();
+    if (!list.length) { toast("当前筛选条件下暂无可导出数据", "warn"); return; }
+    const header = [
+      "序号", "质评编号", "项目名称", "项目分类", "关联质评计划名称",
+      "质评类型", "主办方/对比单位", "预计开始时间", "报名时间",
+      "项目负责人", "当前状态", "质评结果", "结果评价", "确认人及日期"
+    ];
+    const colWidths = [8, 16, 30, 15, 30, 12, 30, 14, 14, 12, 18, 12, 36, 26];
+    const rows = [{ cells: header, type: "header" }];
+    list.forEach((pr, i) => {
+      const ev = pr.eval_id ? data.resultEvals[pr.eval_id] : null;
+      const sigText = ev && ev.signatures && ev.signatures.length
+        ? ev.signatures.map(sig => `${sig.user}（${sig.date}）`).join("\n")
+        : "";
+      rows.push({
+        type: "data",
+        cells: [
+          i + 1, pr.eqa_code, pr.project_name, pr.category, pr.plan_name,
+          pr.eqa_type, pr.sponsor, pr.expected_start_time || "", pr.register_time || "",
+          pr.owner, pr.current_status, pr.final_result, ev ? ev.eval_text : "", sigText
+        ]
+      });
+    });
+    const centerCols = new Set([1, 2, 4, 6, 8, 9, 10, 11, 12]);
+    downloadXlsx({
+      sheetName: "室间质评项目",
+      filename: `室间质评项目_${todayStr()}.xlsx`,
+      rows,
+      merges: [],
+      colWidths,
+      planColCount: header.length,
+      centerCols
+    });
+    toast(`已导出 ${list.length} 条室间质评项目`, "success");
+  }
+
+  /* ================= 零依赖纯原生标准 .xlsx 生成器（支持合并单元格与样式） ================= */
+  function xmlEsc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  }
+
+  function colIdxToLetter(n) {
+    let s = "";
+    while (n > 0) {
+      const m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  const CRC32_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[i] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildZipStore(entries) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+
+    entries.forEach(({ name, content }) => {
+      const nameBytes = enc.encode(name);
+      const dataBytes = enc.encode(content);
+      const crc = crc32(dataBytes);
+      const len = dataBytes.length;
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8
+      lv.setUint16(8, 0, true);      // STORE
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0x5421, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, len, true);
+      lv.setUint32(22, len, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      parts.push(lh, dataBytes);
+
+      const cd = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0x5421, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, len, true);
+      cv.setUint32(24, len, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cd.set(nameBytes, 46);
+      central.push(cd);
+
+      offset += lh.length + len;
+    });
+
+    let cdSize = 0;
+    central.forEach(b => { cdSize += b.length; });
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...parts, ...central, eocd], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+  }
+
+  function downloadXlsx({ sheetName, filename, rows, merges, colWidths, planColCount, centerCols }) {
+    const colsXml = colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
+
+    // 样式索引定义：
+    // 0 默认 | 1 计划分组表头(浅蓝底粗体居中) | 2 项目分组表头(浅青绿底粗体居中)
+    // 3 计划字段表头(淡蓝灰底粗体居中) | 4 项目字段表头(淡绿灰底粗体居中)
+    // 5 数据单元格(居中自动换行) | 6 数据单元格(左对齐自动换行)
+    const rowsXml = rows.map((row, rIdx) => {
+      const rNum = rIdx + 1;
+      const ht = row.type === "group" ? ' ht="26" customHeight="1"' : (row.type === "header" ? ' ht="24" customHeight="1"' : "");
+      const cellsXml = row.cells.map((val, cIdx) => {
+        const cNum = cIdx + 1;
+        const ref = `${colIdxToLetter(cNum)}${rNum}`;
+        let sIdx = 6;
+        if (row.type === "group") sIdx = cNum <= planColCount ? 1 : 2;
+        else if (row.type === "header") sIdx = cNum <= planColCount ? 3 : 4;
+        else sIdx = centerCols && centerCols.has(cNum) ? 5 : 6;
+
+        if (typeof val === "number" && !Number.isNaN(val)) {
+          return `<c r="${ref}" s="${sIdx}"><v>${val}</v></c>`;
+        }
+        return `<c r="${ref}" t="inlineStr" s="${sIdx}"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
+      }).join("");
+      return `<row r="${rNum}"${ht}>${cellsXml}</row>`;
+    }).join("");
+
+    const mergeXml = merges && merges.length
+      ? `<mergeCells count="${merges.length}">${merges.map(m =>
+          `<mergeCell ref="${colIdxToLetter(m.c1)}${m.r1}:${colIdxToLetter(m.c2)}${m.r2}"/>`
+        ).join("")}</mergeCells>`
+      : "";
+
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView workbookViewId="0"/></sheetViews>
+  <sheetFormatPr defaultRowHeight="22"/>
+  <cols>${colsXml}</cols>
+  <sheetData>${rowsXml}</sheetData>
+  ${mergeXml}
+</worksheet>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="3">
+    <font><sz val="10"/><color rgb="FF303133"/><name val="Microsoft YaHei"/></font>
+    <font><b/><sz val="11"/><color rgb="FF1E3A5F"/><name val="Microsoft YaHei"/></font>
+    <font><b/><sz val="10"/><color rgb="FF303133"/><name val="Microsoft YaHei"/></font>
+  </fonts>
+  <fills count="6">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFD9ECFF"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE1F3D8"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF0F7FF"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF0F9EB"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFD9DFE7"/></left>
+      <right style="thin"><color rgb="FFD9DFE7"/></right>
+      <top style="thin"><color rgb="FFD9DFE7"/></top>
+      <bottom style="thin"><color rgb="FFD9DFE7"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="${xmlEsc(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+    const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    const blob = buildZipStore([
+      { name: "[Content_Types].xml", content: contentTypesXml },
+      { name: "_rels/.rels", content: rootRelsXml },
+      { name: "xl/workbook.xml", content: workbookXml },
+      { name: "xl/_rels/workbook.xml.rels", content: wbRelsXml },
+      { name: "xl/styles.xml", content: stylesXml },
+      { name: "xl/worksheets/sheet1.xml", content: sheetXml }
+    ]);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+
+  // 恢复侧栏折叠态
+  try {
+    if (localStorage.getItem("eqa_sidebar_collapsed") === "1") {
+      document.getElementById("subSidebar").classList.add("collapsed");
+    }
+  } catch (e) {}
+
+  applyDefaultPlanYear();
+  renderPlanTable();
+  renderProjectTable();
+</script>
+</body>
+</html>
