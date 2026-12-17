@@ -724,9 +724,9 @@
         </div>
         <div class="form-item span-all" style="border-top:1px solid var(--border-light);padding-top:12px;margin-top:2px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;">
           <div class="form-item">
-            <label class="form-label">评价审核人</label>
+            <label class="form-label">审核人</label>
             <div class="form-control">
-              <select class="f-select" id="suitAuditUser">
+              <select class="f-select" id="suitAuditUser" onchange="onSuitAuditUserChange(this.value)">
                 <option value=""></option>
                 <option value="陆远">陆远</option>
                 <option value="李何02">李何02</option>
@@ -737,7 +737,7 @@
             </div>
           </div>
           <div class="form-item">
-            <label class="form-label">评价审核时间</label>
+            <label class="form-label">审核时间</label>
             <div class="form-control">
               <input type="date" class="f-input" id="suitAuditDate" />
             </div>
@@ -747,7 +747,6 @@
     </div>
     <div class="modal-footer">
       <div class="modal-footer-right">
-        <button class="btn btn-default" type="button" id="btnSelfAuditEval" onclick="fillSelfEvalAudit()">本人审核</button>
         <button class="btn btn-primary" type="button" onclick="saveSuitability()">确定</button>
         <button class="btn btn-default" type="button" onclick="closeModal('suitabilityModal')">取消(Esc)</button>
       </div>
@@ -1350,7 +1349,12 @@
     const editable = canAuditPlanEval();
     document.getElementById("suitAuditUser").disabled = !editable;
     document.getElementById("suitAuditDate").disabled = !editable;
-    document.getElementById("btnSelfAuditEval").style.display = editable ? "" : "none";
+  }
+
+  function onSuitAuditUserChange(val) {
+    const dateEl = document.getElementById("suitAuditDate");
+    if (val && !dateEl.value) dateEl.value = todayStr();
+    if (!val) dateEl.value = "";
   }
 
   function openSuitabilityModal(planId) {
@@ -1372,12 +1376,6 @@
     document.getElementById("suitAuditDate").value = s && s.eval_audit_date ? s.eval_audit_date : "";
     syncSuitabilityAuditPermission();
     openModal("suitabilityModal");
-  }
-
-  function fillSelfEvalAudit() {
-    if (!canAuditPlanEval()) return;
-    document.getElementById("suitAuditUser").value = data.currentUser;
-    document.getElementById("suitAuditDate").value = todayStr();
   }
 
   function saveSuitability() {
